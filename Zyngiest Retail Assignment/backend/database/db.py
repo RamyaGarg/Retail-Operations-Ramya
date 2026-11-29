@@ -188,6 +188,20 @@ def init_db():
         pc_processed_at TEXT,
         FOREIGN KEY (item_code, variant_code) REFERENCES items(item_code, variant_code)
     );
+
+    CREATE TABLE IF NOT EXISTS price_changes (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        change_id TEXT UNIQUE,
+        item_code TEXT,
+        variant_code TEXT,
+        old_price TEXT,
+        new_price TEXT,
+        status TEXT,
+        reason TEXT,
+        pc_created_at TEXT DEFAULT CURRENT_TIMESTAMP,
+        pc_processed_at TEXT,
+        FOREIGN KEY (item_code, variant_code) REFERENCES items(item_code, variant_code)
+    );
     """)
 
     cursor.execute("SELECT COUNT(*) FROM stores;")
@@ -270,7 +284,7 @@ def reset_and_load_master_data():
     # Clear tables in reverse FK order
     for table in ['business_account_activity', 'transaction_tenders', 'transaction_lines',
                    'transactions', 'shift_summaries', 'eod_summaries', 'price_changes',
-                   'sales_targets', 'promotions', 'items', 'devices', 'staff',
+                   'items', 'devices', 'staff',
                    'departments', 'stores', 'business_accounts']:
         cursor.execute(f"DELETE FROM {table}")
 

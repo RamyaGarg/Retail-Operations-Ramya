@@ -228,22 +228,30 @@ def parse_price_list_xml(filepath: Path) -> List[Dict[str, Any]]:
 
 
 def parse_bl01_tlog_xml(filepath: Path) -> List[Dict[str, Any]]:
-    """Parse BL01/BL02 TLOG XML format (formatVersion="2.1")"""
+    """Parse BL01/BL02 TLOG XML format (formatVersion="2.1")
+
+    Uses the root element attributes: seq, type, status, device, staff, start
+    ItemLine elements have: itemCode, variant, desc, qty, unitPrice, amount, taxGroup, dept
+    """
     transactions = []
     tree = ET.parse(filepath)
     root = tree.getroot()
 
     for tx_elem in root.findall('Transaction'):
+        store_id = 1 if 'BL01' in str(filepath.name) else 2
+        seq = tx_elem.get('seq')
+        status = tx_elem.get('status', 'SALE')
+
         tx = {
-            'id': f"TXN{tx_elem.get('seq')}",
-            'store_id': 1 if 'BL01' in str(filepath.name) else 2,  # BL01=store 1, BL02=store 2
+            'id': f"TXN{seq}" if seq else None,
+            'store_id': store_id,
             'device_id': tx_elem.get('device', ''),
-            'staff_id': tx_elem.get('staff', '0') if tx_elem.get('staff') else None,
+            'staff_id': tx_elem.get('staff') if tx_elem.get('staff') else None,
             'timestamp': tx_elem.get('start', ''),
-            'scan_num': int(tx_elem.get('seq', 0)),
-            'type': tx_elem.get('type', 'SALE').upper(),
-            'status': 'COMPLETE' if tx_elem.get('status') == 'COMPLETED' else tx_elem.get('status', 'COMPLETE'),
-            'is_cancelled': tx_elem.get('status') == 'VOID',
+            'scan_num': int(seq) if seq else 0,
+            'type': 'SALE' if tx_elem.get('type') in ('SALE', None, 'sale') else tx_elem.get('type', 'SALE').upper(),
+            'status': 'COMPLETE' if status == 'COMPLETED' else status.upper() if status else 'COMPLETE',
+            'is_cancelled': status == 'VOID' or status == 'void',
             'cancel_reason': '',
             'void_reason': '',
             'refund_reason': '',
@@ -281,12 +289,17 @@ def parse_bl01_tlog_xml(filepath: Path) -> List[Dict[str, Any]]:
             })
         tx['lines'] = lines
 
-        # Get totals
+        # Get totals from Total and Tax elements
         total_elem = tx_elem.find('Total')
         tax_elem = tx_elem.find('Tax')
 
         subtotal = parse_decimal(total_elem.get('net', '0')) if total_elem is not None else Decimal('0')
-        tax_total = parse_decimal(tax_elem.get('amount', '0')) if tax_elem is not None else Decimal('0')
+        # Aggregate all tax amounts from individual Tax elements
+        tax_total = Decimal('0')
+        for t_elem in tx_elem.findall('Tax'):
+            tax_total += parse_decimal(t_elem.get('amount', '0'))
+        if tax_elem is not None:
+            tax_total = parse_decimal(tax_elem.get('amount', '0'))
         total = parse_decimal(total_elem.get('total', '0')) if total_elem is not None else subtotal + tax_total
 
         tx['subtotal'] = subtotal
@@ -299,10 +312,15 @@ def parse_bl01_tlog_xml(filepath: Path) -> List[Dict[str, Any]]:
         # Parse tenders
         tx['tenders'] = []
         for tender_elem in tx_elem.findall('Tender'):
+            tender_type = tender_elem.get('type', 'cash').lower()
+            if tender_type == 'card':
+                reference = f"{tender_elem.get('cardType', '')}{tender_elem.get('last4', '')}"
+            else:
+                reference = ''
             tx['tenders'].append({
-                'type': tender_elem.get('type', 'cash').lower(),
+                'type': tender_type,
                 'amount': parse_decimal(tender_elem.get('amount', '0')),
-                'reference': f"{tender_elem.get('cardType', '')}{tender_elem.get('last4', '')}" if tender_elem.get('cardType') else ''
+                'reference': reference,
             })
 
         transactions.append(tx)
@@ -504,10 +522,7 @@ def process_transaction_file(filename: str, filepath: Path) -> ImportResponse:
 
     try:
         if filename.endswith('.xml'):
-            if '_V2' in filename:
-                transactions = parse_xml_v2(filepath)
-                fmt = "v2_xml"
-            elif filename.startswith('PRICELIST'):
+            if filename.startswith('PRICELIST'):
                 departments, items = parse_price_list_xml(filepath)
                 # Process price list
                 return process_price_list(filename, filepath, departments, items)
@@ -802,28 +817,6 @@ def _record_import(filename: str, fmt: str, status: str, accepted: int, reason: 
         flagged_count=0,
         reason=reason
     )
-
-
-def process_eod_file(filename: str, filepath: Path) -> ImportResponse:
-    conn = get_db()
-    cursor = conn.cursor()
-    cursor.execute("SELECT id FROM imports WHERE filename = ?", (filename,))
-    found = cursor.fetchone() is not None
-    conn.close()
-    return found
-
-
-def _account_charge_activity(cursor, account_number: str, seq: Any, amount: Decimal, timestamp: str) -> None:
-    """Record a business account charge if the account is known (negative amount = charge)"""
-    if not account_number or amount <= 0:
-        return
-    cursor.execute("SELECT 1 FROM business_accounts WHERE account_number = ?", (account_number,))
-    if cursor.fetchone():
-        cursor.execute("""
-            INSERT INTO business_account_activity (
-                account_number, transaction_id, ba_timestamp, amount, type
-            ) VALUES (?, ?, ?, ?, 'charge')
-        """, (account_number, str(seq), timestamp, str(-amount)))
 
 
 def process_eod_file(filename: str, filepath: Path) -> ImportResponse:

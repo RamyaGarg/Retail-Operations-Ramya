@@ -34,15 +34,6 @@ export const dashboardApi = {
   getDepartmentPerformance: (params) => api.get('/dashboard/department-performance', { params }),
   getHourlyHeatmap: (params) => api.get('/dashboard/hourly-heatmap', { params }),
   getTenderMix: (params) => api.get('/dashboard/tender-mix', { params }),
-
-  // Microsoft Dynamics 365 Sales Hub-like features
-  getSalesTargets: (params) => api.get('/dashboard/targets', { params }),
-  getPeriodComparison: (params) => api.get('/dashboard/period-comparison', { params }),
-  getPromotions: (params) => api.get('/dashboard/promotions', { params }),
-  getStaffPerformance: (params) => api.get('/dashboard/staff-performance', { params }),
-  getForecast: (params) => api.get('/dashboard/forecast', { params }),
-  getCustomerMetrics: (params) => api.get('/dashboard/customer-metrics', { params }),
-  getExecutiveScorecard: (params) => api.get('/dashboard/executive-scorecard', { params }),
 };
 
 export const reconciliationApi = {
@@ -90,18 +81,15 @@ export const connectorsApi = {
 };
 
 export const aiApi = {
-  processInvoice: (file) => {
+  extractInvoice: (file) => {
     const formData = new FormData();
     formData.append('file', file);
-    return api.post('/ai/process-invoice', formData, {
+    return api.post('/ai/extract', formData, {
       headers: { 'Content-Type': 'multipart/form-data' },
     });
   },
-  processInboxInvoices: () => api.post('/ai/process-inbox-invoices'),
-  matchInvoiceToPO: (invoiceId, poNumber) => api.post('/ai/match-invoice-to-po', null, { params: { invoice_id: invoiceId, po_number: poNumber } }),
-  getInvoiceStatus: (invoiceId) => api.get(`/ai/invoice-status/${invoiceId}`),
-  getExtractedData: (invoiceId) => api.get(`/ai/extracted-data/${invoiceId}`),
-  createGoodsReceipt: (invoiceId, items) => api.post('/ai/create-goods-receipt', { invoice_id: invoiceId, received_items: items }),
+  getExtractions: () => api.get('/ai/results'),
+  getExtraction: (source) => api.get(`/ai/results/${source}`),
 };
 
 export const hubApi = {

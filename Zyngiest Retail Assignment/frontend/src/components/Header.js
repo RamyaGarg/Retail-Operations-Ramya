@@ -4,6 +4,8 @@ import { FiMenu, FiCalendar, FiDownload } from 'react-icons/fi';
 export default function Header({
   pageTitle,
   currentStore,
+  stores,
+  onStoreChange,
   onMenuClick,
   dateRange,
   onDateRangeChange
@@ -39,9 +41,10 @@ export default function Header({
           </span>
         </div>
 
-        <select className="store-selector" defaultValue={currentStore?.store_id}>
-          <option value={1}>Brightleaf Downtown</option>
-          <option value={2}>Brightleaf Mall</option>
+        <select className="store-selector" value={currentStore?.store_id} onChange={(e) => onStoreChange(parseInt(e.target.value))}>
+          {(stores || []).map(store => (
+            <option key={store.store_id} value={store.store_id}>{store.name}</option>
+          ))}
         </select>
       </div>
     </header>

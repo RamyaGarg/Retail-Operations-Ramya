@@ -1,6 +1,6 @@
 # Multi-Store Retail Operations Platform
 
-A comprehensive retail operations management system built with FastAPI (Python) backend and React frontend, featuring transaction log ingestion, price list management, reconciliation, dashboard analytics, price change workflows, AI invoice processing, and a Hub simulator.
+A comprehensive retail operations management system built with FastAPI (Python) backend and React frontend, featuring transaction log ingestion, dashboard analytics, reconciliation, price list management, and AI invoice processing.
 
 ## Architecture Overview
 
@@ -18,11 +18,11 @@ A comprehensive retail operations management system built with FastAPI (Python) 
 │  ┌──────────┐ ┌──────────┐ ┌──────────┐ ┌──────────┐           │
 │  │Connectors│ │Dashboard │ │Reconcil. │ │ Pricing  │           │
 │  └──────────┘ └──────────┘ └──────────┘ └──────────┘           │
-│  ┌──────────┐ ┌──────────────────┐                              │
-│  │    AI    │ │  Hub Simulator   │                              │
-│  └──────────┘ └──────────────────┘                              │
-│                             │                                   │
-│                        SQLite DB                                │
+│  ┌──────────┐                                        ┌─────────┐ │
+│  │    AI    │                                        │  Hub    │ │
+│  └──────────┘                                        │ Sim.    │ │
+│                                                     │(separate)│ │
+│                        SQLite DB                     └─────────┘ │
 └─────────────────────────────────────────────────────────────────┘
 ```
 
@@ -33,20 +33,7 @@ A comprehensive retail operations management system built with FastAPI (Python) 
 - **JSON v3 Format**: Modern format with metadata, extended line items, tender details
 - **Price List Import**: CSV/XML price list files with validation
 
-### 2. Price List Management
-- Current price list viewing with filtering
-- Price change requests with approval workflow
-- Export price lists to standard formats
-- ACK/REJ file handling for hub communication
-
-### 3. Reconciliation
-- **Shift Summaries**: Cash/non-cash totals per shift per store/device
-- **EOD Summaries**: End-of-day aggregation across all shifts
-- **Daily Reconciliation**: Complete daily view with variance detection
-- **Cash Variance Report**: Cross-store comparison with variance percentages
-- **Discrepancy Detection**: Automated flagging of variances exceeding thresholds
-
-### 4. Dashboard Analytics
+### 2. Dashboard Analytics
 - **KPIs**: Total sales, transactions, average value, tax, gross margin
 - **Sales Trends**: Daily/weekly/monthly with moving averages
 - **Top Items**: Best-selling by quantity/revenue with department breakdown
@@ -55,27 +42,23 @@ A comprehensive retail operations management system built with FastAPI (Python) 
 - **Hourly Heatmap**: Transaction volume and value by hour/day
 - **Tender Mix**: Payment method distribution (cash, card, mobile, voucher)
 
-### 5. Price Change Workflows
-- Create price changes with effective dates
-- Multi-level approval (store → area → regional)
-- Export approved changes for distribution
-- Process inbound price change files from hub
-- Send acknowledgements/rejections back to hub
+### 3. Reconciliation
+- **Shift Summaries**: Cash/non-cash totals per shift per store/device
+- **EOD Summaries**: End-of-day aggregation across all shifts
+- **Daily Reconciliation**: Complete daily view with variance detection
+- **Cash Variance Report**: Cross-store comparison with variance percentages
+- **Discrepancy Detection**: Automated flagging of variances exceeding thresholds
 
-### 6. AI Invoice Processing
-- Mock OCR extraction from invoices (PDF, XML, images)
-- Supplier, line items, totals, tax extraction with confidence scores
-- Purchase Order matching
-- Goods receipt creation from matched invoices
-- Inbox batch processing
+### 4. Price List Management
+- Current price list viewing with filtering
+- Price change requests with approval workflow
+- Export price lists to standard formats
 
-### 7. Hub Simulator
-- Background worker polling inbox/outbox directories
-- Store submission simulation (tlogs, price changes, goods receipts)
-- Price list distribution to stores
-- Inbox/outbox file management
-- Configuration management
-- Real-time activity monitoring
+### 5. AI Invoice Processing
+- Invoice extraction from PDF/image using pdfplumber or OCR
+- Item code first matching, then fuzzy description matching (threshold 0.85)
+- Line total validation with computed vs printed subtotal check
+- Confidence scores for each match
 
 ## Tech Stack
 
@@ -137,19 +120,6 @@ cd frontend
 npm install
 ```
 
-### Generate Mock Data
-
-```bash
-cd backend
-python ../generate_mock_data.py
-```
-
-This creates:
-- 28 transaction log files (XML v2 + JSON v3) in `outbox/`
-- Price list files in `outbox/`
-- ACK/REJ files in `outbox/`
-- Price change files in `inbox/`
-
 ### Run Services
 
 ```bash
@@ -203,27 +173,15 @@ npm start
 - `POST /api/pricing/send-ack/{id}` - Send ACK/REJ
 
 ### AI Invoice Processing
-- `POST /api/ai/process-invoice` - Process single invoice
-- `POST /api/ai/process-inbox-invoices` - Batch process inbox
-- `POST /api/ai/match-invoice-to-po` - Match invoice to PO
-- `GET /api/ai/invoice-status/{id}` - Get processing status
-- `GET /api/ai/extracted-data/{id}` - Get extracted data
-- `POST /api/ai/create-goods-receipt` - Create goods receipt
+- `GET /api/ai/invoices` - List invoices in data package
+- `POST /api/ai/extract` - Extract and match an invoice
+- `GET /api/ai/results` - List saved extractions
+- `GET /api/ai/results/{source}` - Get extraction details
 
-### Hub Simulator
-- `GET /api/hub/status` - Worker status
-- `POST /api/hub/start` - Start worker
-- `POST /api/hub/stop` - Stop worker
-- `POST /api/hub/cycle` - Run single cycle
-- `GET /api/hub/inbox-files` - List inbox files
-- `GET /api/hub/outbox-files` - List outbox files
-- `GET /api/hub/outbox-file/{filename}` - Get outbox file content
-- `POST /api/hub/simulate-store-submission` - Simulate store submission
-- `GET /api/hub/overview` - Hub overview stats
-- `POST /api/hub/process-inbox` - Process inbox
-- `POST /api/hub/process-store-outbox` - Process store outbox
-- `GET /api/hub/config` - Get configuration
-- `PUT /api/hub/config` - Update configuration
+### Hub Simulator (Separate Program)
+- Run `python -m backend.app.hub_simulator` as a standalone program
+- Reads from `data_package/outbox/` and processes ACK/REJ responses
+- Hub communicates via `/api/hub` endpoints (status, inbox files, outbox files, simulate-store-submission)
 
 ## Data Flow
 
@@ -273,12 +231,6 @@ All monetary values stored as **TEXT** in SQLite to preserve exact decimal preci
 2. Create chart component in frontend
 3. Add route/page in `App.js` and sidebar
 
-### Mock Data Generation
-Run `generate_mock_data.py` to create realistic test data:
-- 2 stores, 3 departments, 18 items, 5 staff, 6 devices
-- 28 transaction log files across 14 days
-- Complete price lists and price change files
-
 ## Project Structure
 
 ```
@@ -305,7 +257,6 @@ claudepro/
 │   │   ├── App.js                  # Routing
 │   │   └── index.js                # Entry point
 │   └── package.json
-├── generate_mock_data.py           # Test data generator
 └── README.md
 ```
 

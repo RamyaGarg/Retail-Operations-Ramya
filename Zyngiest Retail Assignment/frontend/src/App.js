@@ -9,7 +9,6 @@ import PricingPage from './pages/PricingPage';
 import ConnectorsPage from './pages/ConnectorsPage';
 import AIPage from './pages/AIPage';
 import HubPage from './pages/HubPage';
-import SalesHubDashboard from './pages/SalesHubDashboard';
 
 function App() {
   const [sidebarOpen, setSidebarOpen] = useState(false);
@@ -26,11 +25,8 @@ function App() {
     dashboardApi.getStoreComparison().then(res => {
       setStores(res.data.stores || []);
     }).catch(() => {
-      // Fallback stores
-      setStores([
-        { store_id: 1, name: 'Brightleaf Downtown', location: '123 Main St' },
-        { store_id: 2, name: 'Brightleaf Mall', location: '456 Oak Ave' },
-      ]);
+      // Fallback stores (now empty since data package has stores)
+      setStores([]);
     });
   }, []);
 
@@ -70,6 +66,8 @@ function App() {
           <Header
             pageTitle={getPageTitle()}
             currentStore={currentStoreObj}
+            stores={stores}
+            onStoreChange={setCurrentStore}
             onMenuClick={() => setSidebarOpen(true)}
             dateRange={dateRange}
             onDateRangeChange={setDateRange}
@@ -79,7 +77,6 @@ function App() {
             <Routes>
               <Route path="/" element={<Navigate to="/dashboard" replace />} />
               <Route path="/dashboard" element={<DashboardPage storeId={currentStore} dateRange={dateRange} />} />
-              <Route path="/sales-hub" element={<SalesHubDashboard storeId={currentStore} dateRange={dateRange} onDateRangeChange={setDateRange} />} />
               <Route path="/reconciliation" element={<ReconciliationPage storeId={currentStore} dateRange={dateRange} />} />
               <Route path="/pricing" element={<PricingPage storeId={currentStore} dateRange={dateRange} />} />
               <Route path="/connectors" element={<ConnectorsPage />} />
