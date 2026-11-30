@@ -123,9 +123,9 @@ npm install
 ### Run Services
 
 ```bash
-# Terminal 1: Backend
+# Terminal 1: Backend (port 3001 required by frontend proxy)
 cd backend
-PYTHONPATH=/c/claudepro python -m uvicorn app.main:app --host 0.0.0.0 --port 8000 --reload
+PYTHONPATH=/c/claudepro python -m uvicorn app.main:app --host 127.0.0.1 --port 3001 --reload
 
 # Terminal 2: Frontend
 cd frontend
@@ -134,9 +134,9 @@ npm start
 
 ### Access Points
 - **Frontend**: http://localhost:3000
-- **Backend API**: http://localhost:8000
-- **API Docs**: http://localhost:8000/docs (Swagger UI)
-- **Health Check**: http://localhost:8000/health
+- **Backend API**: http://localhost:3001
+- **API Docs**: http://localhost:3001/docs (Swagger UI)
+- **Health Check**: http://localhost:3001/health
 
 ## API Endpoints
 

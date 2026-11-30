@@ -45,7 +45,7 @@ export default function DashboardPage({ storeId, dateRange }) {
 
       const [kpiRes, trendRes, topRes, deptRes, tenderRes] = await Promise.all([
         dashboardApi.getKPIs(params),
-        dashboardApi.getSalesTrend({ store_id: storeId, days: 30 }),
+        dashboardApi.getSalesTrend({ store_id: storeId, start_date: dateRange.start, end_date: dateRange.end }),
         dashboardApi.getTopItems({ store_id: storeId, start_date: dateRange.start, end_date: dateRange.end }),
         dashboardApi.getDepartmentPerformance(params),
         dashboardApi.getTenderMix(params),
@@ -111,7 +111,7 @@ export default function DashboardPage({ storeId, dateRange }) {
       <div className="card" style={{ marginBottom: '24px' }}>
         <div className="card-header">
           <h2 className="card-title">Sales Trend</h2>
-          <span style={{ fontSize: '13px', color: 'var(--text-secondary)' }}>Last 30 days</span>
+          <span style={{ fontSize: '13px', color: 'var(--text-secondary)' }}>Last 90 days</span>
         </div>
         <div className="card-body">
           <ResponsiveContainer width="100%" height={300}>
@@ -129,6 +129,8 @@ export default function DashboardPage({ storeId, dateRange }) {
                 tickFormatter={(val) => new Date(val).toLocaleDateString('en-GB', { day: '2-digit', month: 'short' })}
               />
               <YAxis
+                type="number"
+                domain={[0, 'dataMax']}
                 tick={{ fontSize: 12 }}
                 tickFormatter={(val) => `£${formatNumber(val)}`}
               />
@@ -240,7 +242,12 @@ export default function DashboardPage({ storeId, dateRange }) {
               <XAxis dataKey="name" tick={{ fontSize: 12 }} />
               <YAxis yAxisId="left" tick={{ fontSize: 12 }} tickFormatter={(val) => `£${formatNumber(val)}`} />
               <YAxis yAxisId="right" orientation="right" tick={{ fontSize: 12 }} tickFormatter={(val) => `${val}%`} />
-              <Tooltip formatter={(value) => `£${formatCurrency(value)}`} />
+              <Tooltip
+                formatter={(value, name, entry) => {
+                  if (entry?.dataKey === 'margin_pct') return `${formatCurrency(value)}%`;
+                  return `£${formatCurrency(value)}`;
+                }}
+              />
               <Legend />
               <Bar yAxisId="left" dataKey="revenue" name="Revenue" fill="#1a5f7a" barSize={30} />
               <Bar yAxisId="left" dataKey="cost" name="Cost" fill="#e74c3c" barSize={30} />

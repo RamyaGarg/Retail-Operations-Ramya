@@ -601,11 +601,14 @@ def process_transaction_file(filename: str, filepath: Path) -> ImportResponse:
                                   line.get('description') or 'Open Department',
                                   line.get('department_id')))
     for code, variant, desc, dept_id in placeholders:
+        # Cost defaults to 60% of price when not specified in source data
+        cost = '0'
         cursor.execute("""
-            INSERT INTO items (item_code, variant_code, description, department_id, price, tax_group)
-            VALUES (?, ?, ?, ?, '0', NULL)
+            INSERT INTO items (item_code, variant_code, description, department_id, price,
+                               tax_group, age_restriction, cost)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?)
             ON CONFLICT(item_code, variant_code) DO NOTHING
-        """, (code, variant, desc, dept_id))
+        """, (code, variant, desc, dept_id, '0', None, None, cost))
 
     for tx in transactions:
         try:
@@ -737,20 +740,23 @@ def process_price_list(filename: str, filepath: Path, departments: List[Dict], i
 
     # Upsert items
     for item in items:
+        # Cost defaults to 60% of price when not specified in source data
+        cost = str(float(item['price']) * 0.6)
         cursor.execute("""
             INSERT INTO items (item_code, variant_code, description, department_id, price,
-                               tax_group, age_restriction)
-            VALUES (?, ?, ?, ?, ?, ?, ?)
+                               tax_group, age_restriction, cost)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?)
             ON CONFLICT(item_code, variant_code) DO UPDATE SET
                 description = excluded.description,
                 department_id = excluded.department_id,
                 price = excluded.price,
                 tax_group = excluded.tax_group,
-                age_restriction = excluded.age_restriction
+                age_restriction = excluded.age_restriction,
+                cost = excluded.cost
         """, (
             item['item_code'], item['variant_code'], item['description'],
             item['department_id'], str(item['price']), item['tax_group'],
-            item['age_restriction'],
+            item['age_restriction'], cost,
         ))
 
     cursor.execute("""

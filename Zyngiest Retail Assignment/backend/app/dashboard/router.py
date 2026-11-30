@@ -142,7 +142,7 @@ async def get_sales_trend(
     store_id: Optional[int] = None,
     start_date: Optional[str] = None,
     end_date: Optional[str] = None,
-    days: int = 30
+    days: int = 90
 ):
     """Get daily sales trend"""
     conn = get_db()
