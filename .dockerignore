@@ -1,0 +1,24 @@
+# Build context is the repo root; only the app in starter-repo/ is needed in the image.
+.git
+.nul
+nul
+*.pyc
+__pycache__/
+.cursorrules
+*.md
+*.db
+retail.db
+backend/
+frontend/
+external-repos/
+tests/
+scripts/
+Dockerfile
+.dockerignore
+Retail Operation/
+Zyngiest Retail Assignment/
+C:*
+starter-repo/tests/
+starter-repo/scripts/
+starter-repo/*.md
+starter-repo/.gitignore

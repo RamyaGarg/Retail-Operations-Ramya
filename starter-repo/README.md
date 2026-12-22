@@ -120,14 +120,15 @@ This will:
 
 ## 📦 Deployment
 
-### Render
-1. Connect GitHub repo at [render.com](https://render.com)
-2. Build: `pip install -r requirements.txt`
-3. Start: `python backend/main.py`
+### Render (recommended — Docker blueprint)
+1. Connect the GitHub repo at [dashboard.render.com/blueprints](https://dashboard.render.com/blueprints) and apply the repo-root `render.yaml`
+2. Render builds the repo-root `Dockerfile` (Python 3.11 + Chrome + Firefox) — `PORT` auto-set, health check `/health`
+
+> Docker runtime is required: Render's stock Python image has no browsers, so `/start` could not launch Chrome/Firefox. The `Dockerfile` bundles both.
 
 ### Railway
-1. Connect GitHub repo at [railway.app](https://railway.app)
-2. Auto-detects Python via `Procfile`
+1. Connect the GitHub repo at [railway.app](https://railway.app) — the root `Dockerfile` is detected and built automatically
+2. (Plain-Python alternative: set the root directory to `starter-repo/` so the `Procfile` is used — but a browser only launches if the host image provides one)
 
 Both auto-deploy on push to `main`.
 

@@ -101,6 +101,16 @@ python -m backend.main
 # Open http://localhost:8000
 ```
 
+### Docker (build context = repo root, app code in `starter-repo/`)
+
+```bash
+cd <repo-root>
+docker build -t browser-control-service .
+docker run --rm -p 8000:8000 browser-control-service   # or -p $PORT:8000
+```
+
+The image ships Chrome and Firefox, so `/start` works out of the box.
+
 ---
 
 ## 🧪 Testing
@@ -119,47 +129,53 @@ Covers: health endpoint, full browser lifecycle (start → geturl → stop → c
 
 ## 📦 Deployment
 
-### Render
-1. Connect GitHub repo to Render (root directory: `starter-repo/`)
-2. Build Command: `pip install -r requirements.txt`
-3. Start Command: `python -m backend.main`
-4. Platform auto-sets `PORT`; app binds `0.0.0.0:$PORT`
+### Render (recommended — Docker blueprint)
+1. Open [dashboard.render.com/blueprints](https://dashboard.render.com/blueprints), sign in, and connect `RamyaGarg/Retail-Operations-Ramya`
+2. Apply the blueprint: the repo-root `render.yaml` creates `browser-control-service` (web service, **Docker runtime**, health check `/health`)
+3. Render builds the repo-root `Dockerfile` (Python 3.11 + Chrome + Firefox) — `PORT` is auto-set and the service auto-deploys every push to `main`
+
+> The Docker runtime is required: Render's stock Python image has no Chrome/Firefox, so a python-runtime service could not launch browsers. The included `Dockerfile` bundles both.
 
 ### Railway
-1. Connect GitHub repo to Railway
-2. Auto-detects Python, uses `Procfile` (`web: python backend/main.py`)
-3. Auto-deploys on push to `main`
+1. Connect the GitHub repo to Railway — it builds the root `Dockerfile` automatically (Dockerfile detection takes priority over the `Procfile`)
+2. Auto-deploys on push to `main`
+
+> If you prefer the plain-Python path on Railway, set the root directory to `starter-repo/` so the `Procfile` is detected — but a browser only launches if the host image provides one.
 
 ### Environment Variables
 | Variable | Default | Description |
 |----------|---------|-------------|
 | `PORT` | `8000` | Port to bind (auto-set by platform) |
 
-> Note: headless browser launch requires the target image to include Chrome or Firefox and shared libraries (e.g. `libnss3`); add them to the container base image if deploying headful/headless on Render/Railway.
+> Note: the Docker image bundles Chrome + Firefox (with all shared libraries), so `/start` works out of the box. A stock platform image (e.g. Render's Python runtime) has no browsers — use the provided `Dockerfile` instead.
 
 ---
 
 ## 📁 Project Structure
 
 ```
-starter-repo/
-├── backend/
-│   ├── main.py          # FastAPI app (entry: python -m backend.main)
-│   ├── utils.py         # SSEManager, retry helpers
-│   └── models.py        # Pydantic request/response schemas
-├── static/
-│   └── index.html       # Tailwind UI (control panel, live table, SSE console)
-├── tests/
-│   └── e2e/
-│       └── test_browser_service.py   # Playwright E2E tests
-├── scripts/
-│   ├── test_commands.txt # Manual curl verification
-│   ├── code_review.py
-│   └── deploy.py
-├── CLAUDE.md            # 6-phase workflow
-├── requirements.txt     # Python deps
-├── Procfile             # Start command
-└── README.md            # Quick start
+repo root/
+├── Dockerfile           # Python 3.11 + Chrome + Firefox image (build context = repo root)
+├── .dockerignore
+├── render.yaml          # Render blueprint (Docker runtime) — must live at the repo root
+└── starter-repo/
+    ├── backend/
+    │   ├── main.py          # FastAPI app (entry: python -m backend.main)
+    │   ├── utils.py         # SSEManager, retry helpers
+    │   └── models.py        # Pydantic request/response schemas
+    ├── static/
+    │   └── index.html       # Tailwind UI (control panel, live table, SSE console)
+    ├── tests/
+    │   └── e2e/
+    │       └── test_browser_service.py   # Playwright E2E tests
+    ├── scripts/
+    │   ├── test_commands.txt # Manual curl verification
+    │   ├── code_review.py
+    │   └── deploy.py
+    ├── CLAUDE.md            # 6-phase workflow
+    ├── requirements.txt     # Python deps
+    ├── Procfile             # Start command
+    └── README.md            # Quick start
 ```
 
 ---
