@@ -118,12 +118,16 @@ def deploy_railway() -> str | None:
 def verify_deployment(url: str) -> bool:
     """Verify deployed URL responds"""
     import urllib.request
+    import urllib.error
     try:
         req = urllib.request.Request(f"{url}/health", headers={'User-Agent': 'deploy-script'})
         with urllib.request.urlopen(req, timeout=10) as response:
             return response.status == 200
+    except urllib.error.HTTPError as e:
+        print(f"  [WARN] Health check failed: HTTP {e.code}")
+        return False
     except Exception as e:
-        print(f"  ⚠ Health check failed: {e}")
+        print(f"  [WARN] Health check failed: {e}")
         return False
 
 
