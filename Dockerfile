@@ -48,5 +48,10 @@ RUN pip install --no-cache-dir -r requirements.txt
 COPY starter-repo/ ./
 
 # Render/Railway set PORT automatically; default matches uvicorn default
+# Unprivileged container namespaces are unavailable here, so the browser
+# sandboxes must be disabled (main.py honors NO_BROWSER_SANDBOX=1)
+ENV PORT=8000 \
+    NO_BROWSER_SANDBOX=1
+
 EXPOSE 8000
 CMD ["python", "backend/main.py"]

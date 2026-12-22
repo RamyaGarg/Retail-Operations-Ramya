@@ -187,6 +187,19 @@ async def launch_browser(session_id: str, request: BrowserStartRequest) -> Dict[
         if request.headless:
             cmd.insert(1, "-headless")
 
+    # Containers without namespace support (Render/Railway) need the
+    # browser sandboxes disabled; unset on local dev.
+    browser_env = os.environ.copy()
+    no_sandbox = os.environ.get("NO_BROWSER_SANDBOX") == "1"
+    if no_sandbox and request.browser == "chrome":
+        cmd.extend(["--no-sandbox", "--disable-dev-shm-usage"])
+    if no_sandbox and request.browser == "firefox":
+        browser_env.update({
+            "MOZ_DISABLE_CONTENT_SANDBOX": "1",
+            "MOZ_DISABLE_GMP_SANDBOX": "1",
+            "MOZ_DISABLE_NPAPI_SANDBOX": "1",
+        })
+
     # Launch browser process
     print(f"Launching {request.browser}: {' '.join(cmd[:3])}...")
     process = subprocess.Popen(
@@ -194,6 +207,7 @@ async def launch_browser(session_id: str, request: BrowserStartRequest) -> Dict[
         stdout=subprocess.PIPE,
         stderr=subprocess.PIPE,
         start_new_session=True,  # Create new process group for cleanup
+        env=browser_env,
     )
 
     # Wait for CDP port to be available

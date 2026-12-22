@@ -134,7 +134,7 @@ Covers: health endpoint, full browser lifecycle (start → geturl → stop → c
 2. Apply the blueprint: the repo-root `render.yaml` creates `browser-control-service` (web service, **Docker runtime**, health check `/health`)
 3. Render builds the repo-root `Dockerfile` (Python 3.11 + Chrome + Firefox) — `PORT` is auto-set and the service auto-deploys every push to `main`
 
-> The Docker runtime is required: Render's stock Python image has no Chrome/Firefox, so a python-runtime service could not launch browsers. The included `Dockerfile` bundles both.
+> The Docker runtime is required: Render's stock Python image has no Chrome/Firefox, so a python-runtime service could not launch browsers. The included `Dockerfile` bundles both. **Headless Chrome is the reliable path inside a container** (validated end-to-end); Firefox's remote-debugger port is unreliable in headless container environments, so prefer `"browser": "chrome"`.
 
 ### Railway
 1. Connect the GitHub repo to Railway — it builds the root `Dockerfile` automatically (Dockerfile detection takes priority over the `Procfile`)
@@ -146,6 +146,7 @@ Covers: health endpoint, full browser lifecycle (start → geturl → stop → c
 | Variable | Default | Description |
 |----------|---------|-------------|
 | `PORT` | `8000` | Port to bind (auto-set by platform) |
+| `NO_BROWSER_SANDBOX` | unset | Set to `1` (as in the `Dockerfile`) to disable browser sandboxes — required in unprivileged containers like Render's |
 
 > Note: the Docker image bundles Chrome + Firefox (with all shared libraries), so `/start` works out of the box. A stock platform image (e.g. Render's Python runtime) has no browsers — use the provided `Dockerfile` instead.
 
