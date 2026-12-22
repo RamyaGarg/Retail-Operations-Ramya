@@ -4,6 +4,8 @@ uvicorn
 pydantic
 aiofiles
 python-multipart
+websockets
+httpx
 
 # Testing dependencies
 playwright

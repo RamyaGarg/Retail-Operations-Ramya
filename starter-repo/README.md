@@ -64,10 +64,9 @@ Run full workflow: `/full-run "problem statement"`
 # Manual verification
 curl http://localhost:8000/health
 
-# E2E Tests (requires Playwright)
+# E2E Tests (requires Playwright + a running server on :8000)
 pip install playwright
-playwright install chromium
-playwright test tests/e2e/test_webhook_flow.py
+python -m pytest tests/e2e/test_browser_service.py -v
 ```
 
 ## 🔍 Code Review
@@ -94,25 +93,29 @@ This will:
 
 | Method | Path | Description |
 |--------|------|-------------|
+| GET | `/` | Tailwind UI |
 | GET | `/health` | Health check |
-| GET | `/events` | SSE stream for real-time updates |
-| POST | `/jobs` | Dispatch webhook (query: `target_url`) |
+| GET | `/events` | SSE stream for live session updates |
+| POST | `/start` | Launch Chrome/Firefox to a URL via CDP |
+| GET | `/geturl?session_id=...` | Read the active tab URL |
+| POST | `/stop` | Close browser (CDP `Browser.close` + process kill) |
+| POST | `/cleanup` | Stop + delete the per-session temp profile |
+| GET | `/sessions` | List in-memory sessions |
 
 ## 🏗 Architecture Diagram
 
 ```
-┌─────────────┐     REST POST      ┌─────────────┐     SSE      ┌─────────────┐
-│   Browser   │ ──────────────────▶ │  FastAPI    │ ────────────▶ │   Browser   │
-│  (Client)   │  /jobs (dispatch)  │  (Backend)  │  /events      │  (Client)   │
-└─────────────┘                    └──────┬──────┘               └─────────────┘
-                                          │
-                              ┌───────────┴───────────┐
-                              ▼                       ▼
-                        ┌─────────────┐         ┌─────────────┐
-                        │ In-Memory   │         │ Background  │
-                        │ Job Store   │         │ Worker      │
-                        │ (Dict)      │         │ (Retry)     │
-                        └─────────────┘         └─────────────┘
+┌─────────────┐  REST /start /stop /geturl /cleanup  ┌──────────────────┐
+│  Browser     │ ───────────────────────────────────▶ │  FastAPI         │
+│  (Client UI) │ ◀─────────────────────────────────── │  (Backend)      │
+└─────┬───────┘      SSE /events (live updates)      └──────┬─────────┘
+      │                                                     │
+      ▼  live table / URL modal                             ▼
+┌─────────────┐  CDP WebSocket  ┌──────────────┐    ┌─────────────┐
+│ Chrome /     │ (Page.navigate, │ In-Memory    │    │ Per-session│
+│ Firefox      │  getHistory)    │ Sessions     │    │ temp prof. │
+└─────────────┘  Browser.close  │ (Dict+Lock)  │    └─────────────┘
+                                 └──────────────┘
 ```
 
 ## 📦 Deployment

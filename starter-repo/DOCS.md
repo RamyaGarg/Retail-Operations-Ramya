@@ -1,20 +1,21 @@
-# Webhook Relay & Retry Inspector - Documentation
+# Stateless Browser Control Web Service - Documentation
 
 **Deployed URL**: Not yet deployed
-**Generated**: 2026-12-22 16:40:12
+**Generated**: 2026-12-22 22:10:00
 **Repository**: RamyaGarg/Retail-Operations-Ramya
 
 ---
 
 ## 🎯 Overview
 
-A real-time webhook delivery system with automatic retry logic, built for 75-minute machine coding interviews. Demonstrates:
+A stateless web service that launches Chrome/Firefox to a target URL **without Selenium/WebDriver**, using the Chrome DevTools Protocol (CDP) over WebSockets. REST endpoints manage the browser lifecycle; SSE provides live status updates; session data (cookies, profiles, temp dirs) is cleared after each stop/cleanup.
 
-- **FastAPI** backend with async background tasks
-- **Server-Sent Events (SSE)** for real-time UI updates
-- **Exponential backoff retry** for resilient webhook delivery
+- **FastAPI** backend (single service, serves its own static UI)
+- **Chrome DevTools Protocol** — no Selenium, no WebDriver binaries
+- **Server-Sent Events (SSE)** for real-time session updates
 - **Vanilla JS + Tailwind CDN** frontend (zero build step)
-- **Single-service deployment** (backend serves static assets)
+- **In-memory session store** — fully stateless across restarts
+- **Cross-platform** process management (Windows `taskkill`, POSIX process groups)
 
 ---
 
@@ -22,24 +23,30 @@ A real-time webhook delivery system with automatic retry logic, built for 75-min
 
 | Feature | Description |
 |---------|-------------|
-| **Webhook Dispatch** | Send HTTP POST requests to any URL with custom JSON payload |
-| **Automatic Retry** | Exponential backoff (1s, 2s, 4s) up to 3 attempts |
-| **Real-time Updates** | SSE stream shows job status changes instantly |
-| **Live Job Table** | Track all dispatches: ID, target, attempts, status |
-| **Event Log Console** | Raw SSE event stream for debugging |
-| **Multi-tab Sync** | Open multiple tabs - all stay in sync via SSE |
-| **Health Endpoint** | `/health` for load balancer checks |
+| **Browser Launch** | `POST /start` launches Chrome or Firefox (headful or headless) to a target URL via CDP |
+| **Active URL Retrieval** | `GET /geturl` reads the current tab URL via `Page.getNavigationHistory` (falls back to `Runtime.evaluate`) |
+| **Graceful Stop** | `POST /stop` closes via CDP `Browser.close`, then cross-platform process-tree kill |
+| **Data Cleanup** | `POST /cleanup` stops the browser and deletes the per-session temp profile dir |
+| **Session List** | `GET /sessions` returns all in-memory sessions (Popen objects stripped) |
+| **Live SSE Console** | `GET /events` streams `session_created` / `session_update` / `session_stopped` / `session_cleaned` events |
+| **Crash Detection** | Background monitor flags crashed browsers and marks CDP-disconnected sessions |
+| **Health Check** | `GET /health` for load-balancer / smoke checks |
+| **Multi-Tab Sync** | All open UI tabs stay in sync via SSE |
 
 ---
 
 ## 🔌 API Endpoints
 
-- `@app.middleware("http")`
-- `@app.get("/health")`
-- `@app.get("/events")`
-- `@app.post("/jobs")`
-- `@app.get("/", response_class=HTMLResponse)`
-
+| Method | Path | Request | Response |
+|--------|------|---------|----------|
+| `GET` | `/` | — | Tailwind UI (index.html) |
+| `GET` | `/health` | — | `{status, active_sessions, timestamp}` |
+| `GET` | `/events` | — | SSE stream (`text/event-stream`) |
+| `POST` | `/start` | `{url, browser: "chrome"\|"firefox", headless: bool}` | `{session_id, status, pid, cdp_port, message}` |
+| `GET` | `/geturl?session_id=...` | — | `{session_id, url, status}` (404 unknown, 400 not running, 409 CDP disconnected) |
+| `POST` | `/stop` | `{session_id}` | `{session_id, status: "stopped", message}` |
+| `POST` | `/cleanup` | `{session_id}` | `{session_id, status: "cleaned", message}` |
+| `GET` | `/sessions` | — | `{sessions: [SessionInfo]}` |
 
 ---
 
@@ -47,37 +54,49 @@ A real-time webhook delivery system with automatic retry logic, built for 75-min
 
 | Event | Payload |
 |-------|---------|
-| `job_update` | `{"type": "job_update", "job_id": "abc123", "attempts": 1, "status": "pending|retrying|delivered|failed", "url": "..."}` |
+| `session_created` | `{"type", "session_id", "url", "browser", "headless", "pid", "cdp_port"}` |
+| `session_update` | `{"type", "session_id", "status": "crashed"\|"disconnected", "message"}` |
+| `session_stopped` | `{"type", "session_id"}` |
+| `session_cleaned` | `{"type", "session_id"}` |
 
 ---
 
 ## 🏗 Architecture
 
 ```
-┌─────────────┐     REST POST      ┌─────────────┐     SSE      ┌─────────────┐
-│   Browser   │ ──────────────────▶ │  FastAPI    │ ────────────▶ │   Browser   │
-│  (Client)   │  /jobs (dispatch)  │  (Backend)  │  /events      │  (Client)   │
-└─────────────┘                    └──────┬──────┘               └─────────────┘
-                                          │
-                              ┌───────────┴───────────┐
-                              ▼                       ▼
-                        ┌─────────────┐         ┌─────────────┐
-                        │ In-Memory   │         │ Background  │
-                        │ Job Store   │         │ Worker      │
-                        │ (Dict)      │         │ (Retry)     │
-                        └─────────────┘         └─────────────┘
+┌─────────────┐  REST /start /stop /geturl /cleanup  ┌──────────────────┐
+│  Browser     │ ───────────────────────────────────▶ │  FastAPI         │
+│  (Client UI) │ ◀─────────────────────────────────── │  (Backend)      │
+└─────┬───────┘      SSE /events (live updates)      └──────┬─────────┘
+      │                                                     │
+      │  fetch URL / live table                              │ asyncio.Lock-guarded
+      ▼                                                     ▼
+┌─────────────┐  CDP WebSocket (Target.attachToTarget,      ┌─────────────┐
+│ Chrome /     │   Page.navigate, Page.getNavigationHistory) │ In-Memory  │
+│ Firefox      │ ◀─────────────────────────────────────────▶ │ Sessions   │
+│ (user-data-  │  Browser.close / taskkill / killpg          │ (Dict)     │
+│  dir per id) │                                             └─────────────┘
+└─────────────┘
 ```
+
+### CDP Flow (no Selenium)
+
+1. Launch Chrome with `--remote-debugging-port=0 --user-data-dir=<temp>/<session>` (or Firefox with `-start-debugger-server 6000`)
+2. Read assigned port from `DevToolsActivePort` file (Chrome) / confirm socket (Firefox)
+3. Fetch `webSocketDebuggerUrl` from `http://localhost:{port}/json/version`
+4. WS: `Target.getTargets` → `Target.attachToTarget` (flatten) → `Page.enable` → `Page.navigate`, waiting for `Page.loadEventFired`
+5. URL retrieval: `Page.getNavigationHistory` with `Runtime.evaluate("window.location.href")` fallback
+6. Teardown: `Browser.close` over CDP, then cross-platform process-tree kill, then `shutil.rmtree` of the temp profile
 
 ---
 
 ## 🚀 Local Development
 
 ```bash
-# Install dependencies
 pip install -r requirements.txt
 
-# Start server
-python backend/main.py
+# Start server (auto-detects PORT, defaults 8000)
+python -m backend.main
 
 # Open http://localhost:8000
 ```
@@ -90,30 +109,33 @@ python backend/main.py
 # Manual verification (see scripts/test_commands.txt)
 curl http://localhost:8000/health
 
-# E2E Tests (Playwright)
-playwright install
-playwright test tests/e2e/test_webhook_flow.py
+# Playwright E2E suite (server must be running on :8000)
+python -m pytest tests/e2e/test_browser_service.py -v
 ```
+
+Covers: health endpoint, full browser lifecycle (start → geturl → stop → cleanup), and the frontend UI flow with live SSE updates.
 
 ---
 
 ## 📦 Deployment
 
 ### Render
-1. Connect GitHub repo to Render
+1. Connect GitHub repo to Render (root directory: `starter-repo/`)
 2. Build Command: `pip install -r requirements.txt`
-3. Start Command: `python backend/main.py`
-4. Auto-deploys on push to `main`
+3. Start Command: `python -m backend.main`
+4. Platform auto-sets `PORT`; app binds `0.0.0.0:$PORT`
 
 ### Railway
 1. Connect GitHub repo to Railway
-2. Auto-detects Python, uses `Procfile`
+2. Auto-detects Python, uses `Procfile` (`web: python backend/main.py`)
 3. Auto-deploys on push to `main`
 
 ### Environment Variables
 | Variable | Default | Description |
 |----------|---------|-------------|
 | `PORT` | `8000` | Port to bind (auto-set by platform) |
+
+> Note: headless browser launch requires the target image to include Chrome or Firefox and shared libraries (e.g. `libnss3`); add them to the container base image if deploying headful/headless on Render/Railway.
 
 ---
 
@@ -122,49 +144,22 @@ playwright test tests/e2e/test_webhook_flow.py
 ```
 starter-repo/
 ├── backend/
-│   ├── main.py          # FastAPI app
-│   ├── utils.py         # SSEManager, retry_with_backoff, tail_file
-│   └── models.py        # Pydantic models (if needed)
+│   ├── main.py          # FastAPI app (entry: python -m backend.main)
+│   ├── utils.py         # SSEManager, retry helpers
+│   └── models.py        # Pydantic request/response schemas
 ├── static/
-│   └── index.html       # Tailwind + vanilla JS UI
+│   └── index.html       # Tailwind UI (control panel, live table, SSE console)
 ├── tests/
-│   └── e2e/             # Playwright E2E tests
+│   └── e2e/
+│       └── test_browser_service.py   # Playwright E2E tests
 ├── scripts/
-│   ├── test_commands.txt    # Manual curl tests
-│   ├── code_review.py       # Code cleanup
-│   └── deploy.py            # This script
+│   ├── test_commands.txt # Manual curl verification
+│   ├── code_review.py
+│   └── deploy.py
 ├── CLAUDE.md            # 6-phase workflow
 ├── requirements.txt     # Python deps
 ├── Procfile             # Start command
 └── README.md            # Quick start
-```
-
----
-
-## 🔧 Extending the Starter
-
-### Add SQLite Persistence
-```python
-# backend/main.py
-import sqlite3
-conn = sqlite3.connect("jobs.db", check_same_thread=False)
-```
-
-### Add Authentication
-```python
-# middleware
-@app.middleware("http")
-async def auth_middleware(request: Request, call_next):
-    token = request.headers.get("Authorization")
-    # validate...
-```
-
-### Add More Endpoints
-Follow the pattern in `main.py`:
-```python
-@app.get("/api/new-endpoint")
-async def new_endpoint():
-    return {"data": "value"}
 ```
 
 ---
