@@ -1,0 +1,7 @@
+store_id,staff_id,name,role
+BL01,201,Alice Johnson,cashier
+BL01,202,Bob Smith,manager
+BL01,203,Carol Davis,cashier
+BL01,204,Dave Wilson,shift_lead
+BL02,301,Eve Chen,cashier
+BL02,302,Frank Miller,manager

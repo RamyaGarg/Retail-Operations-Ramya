@@ -1,0 +1,262 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Retail Operations Hub</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --bg: #f8fafc;
+            --fg: #0f172a;
+            --muted: #64748b;
+            --accent: #0284c7;
+            --accent-hover: #0369a1;
+            --success: #10b981;
+            --warning: #f59e0b;
+            --error: #ef4444;
+            --card: #ffffff;
+            --border: #e2e8f0;
+        }
+        [data-theme="dark"] {
+            --bg: #0f172a;
+            --fg: #f8fafc;
+            --muted: #94a3b8;
+            --accent: #67e8f9;
+            --accent-hover: #a5f3fc;
+            --success: #34d399;
+            --warning: #fbbf24;
+            --error: #f87171;
+            --card: #1e293b;
+            --border: #334155;
+        }
+        * { font-family: 'Inter', sans-serif; }
+        .bg-theme { background-color: var(--bg); }
+        .fg-theme { color: var(--fg); }
+        .muted-theme { color: var(--muted); }
+        .accent-theme { color: var(--accent); }
+        .success-theme { color: var(--success); }
+        .warning-theme { color: var(--warning); }
+        .error-theme { color: var(--error); }
+        .bg-theme { background-color: var(--bg); }
+        .card { background-color: var(--card); border-color: var(--border); }
+        .btn-accent { background-color: var(--accent); color: white; padding: 8px 16px; border-radius: 6px; border: none; cursor: pointer; font-size: 14px; }
+        .btn-accent:hover { background-color: var(--accent-hover); }
+        .btn-secondary { background: none; color: var(--fg); padding: 8px 16px; border-radius: 6px; border: 1px solid var(--border); cursor: pointer; font-size: 14px; }
+        .input-field { width: 100%; padding: 8px 12px; border: 1px solid var(--border); border-radius: 6px; font-size: 14px; background: var(--card); color: var(--fg); }
+        .input-field:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent, #e2e8f0); }
+        .select-field { appearance: none; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%2364748b' stroke-width='2'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E"); background-repeat: no-repeat; background-right: 12px; padding-right: 30px; }
+        .file-card { transition: transform 0.2s; }
+        .file-card:hover { transform: translateY(-2px); }
+        .status-badge { padding: 4px 8px; border-radius: 4px; font-size: 12px; font-weight: 500; }
+    </style>
+</head>
+<body class="bg-theme fg-theme min-h-screen">
+    <div class="max-w-7xl mx-auto p-4">
+        <!-- Header -->
+        <header class="mb-6 border-b border-border pb-4">
+            <h1 class="text-3xl font-bold mb-2">Retail Operations Hub</h1>
+            <p class="text-sm muted-theme">In-store hub file exchange v2.1-r7</p>
+        </header>
+
+        <!-- File Upload Section -->
+        <div class="mb-6 p-4 card rounded-lg">
+            <h2 class="font-semibold mb-4">Import Transaction Files</h2>
+            <div class="grid grid-cols-1 gap-3">
+                <div>
+                    <label class="block text-sm mb-2">Select File</label>
+                    <input type="file" id="fileInput" accept=".xml,.json" class="input-field w-full">
+                </div>
+                <button onclick="importFile()" class="btn-accent w-full">Import File</button>
+            </div>
+            <p class="text-xs muted-theme mt-2">Supports: TLOG XML v2, TLOG JSON v3, Price Lists, EOD reports, Shift summaries</p>
+        </div>
+
+        <!-- Outbox Files List -->
+        <div class="mb-6 p-4 card rounded-lg">
+            <div class="flex items-center justify-between mb-4">
+                <h2 class="font-semibold">Exchange Files (Outbox + Inbox)</h2>
+                <button onclick="importAll()" class="btn-accent">Import All Files</button>
+            </div>
+            <div id="filesList" class="grid grid-cols-2 gap-3">
+                <!-- Files will be populated here -->
+            </div>
+            <div id="noFiles" class="hidden text-center p-6">
+                <p class="text-sm muted-theme mb-3">No files in outbox or inbox.</p>
+                <div class="text-xs muted-theme max-w-md mx-auto text-left space-y-1 bg-slate-50 rounded-lg p-3 border border-border">
+                    <p><strong>What to do:</strong></p>
+                    <p>1. Drop files into <span class="monospace">data_package_extracted/data_package/outbox/</span> (TLOG, price lists, EOD, shifts) or <span class="monospace">inbox/</span> (hub ACK/REJ receipts).</p>
+                    <p>2. Click <strong>Import All Files</strong> or use the upload box above.</p>
+                    <p>3. Or upload any supported file directly from your computer.</p>
+                </div>
+                <button onclick="loadFiles()" class="btn-secondary mt-3">Refresh</button>
+            </div>
+        </div>
+
+        <!-- Import Results -->
+        <div id="importResults" class="mb-6 p-4 card rounded-lg hidden">
+            <h3 class="font-semibold mb-2">Import Result</h3>
+            <div class="grid grid-cols-2 gap-4">
+                <div>
+                    <p class="font-medium">Filename</p>
+                    <p id="resultFilename" class="mt-1 monospace"></p>
+                </div>
+                <div>
+                    <p class="font-medium">Status</p>
+                    <p id="resultStatus" class="mt-1"></p>
+                </div>
+            </div>
+            <p class="mt-2" id="resultDetails"></p>
+            <button onclick="hideResult()" class="btn-secondary mt-2">Close</button>
+        </div>
+
+        <!-- Bottom stats -->
+        <div class="grid grid-cols-2 gap-4 mb-6">
+            <div class="card p-3">
+                <p class="text-sm muted-theme">Files Imported</p>
+                <p id="statsImported" class="text-xl font-bold mt-1">-</p>
+            </div>
+            <div class="card p-3">
+                <p class="text-sm muted-theme">Total Files</p>
+                <p id="statsTotal" class="text-xl font-bold mt-1">-</p>
+            </div>
+            <div class="card p-3">
+                <p class="text-sm muted-theme">Transactions</p>
+                <p id="statsTx" class="text-xl font-bold mt-1">-</p>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const API = 'http://localhost:8000/api';
+
+        // Show import result
+        function showResult(filename, status, details) {
+            document.getElementById('resultFilename').textContent = filename;
+            document.getElementById('resultStatus').textContent = status;
+            document.getElementById('resultDetails').textContent = details;
+            document.getElementById('importResults').classList.remove('hidden');
+        }
+
+        function hideResult() {
+            document.getElementById('importResults').classList.add('hidden');
+        }
+
+        async function importSingleFile(filename) {
+            try {
+                const response = await fetch(`${API}/import/${filename}`, { method: 'POST' });
+                const result = await response.json();
+                showResult(result.filename, result.status, result.reason || 'Import completed');
+                loadFiles();
+                loadStats();
+            } catch (e) {
+                showResult(filename, 'error', e.message);
+            }
+        }
+
+        async function importAll() {
+            try {
+                const response = await fetch(`${API}/import-all`, { method: 'POST' });
+                const data = await response.json();
+                if (data.summary) {
+                    showResult('Import All', data.summary.success > 0 ? 'success' : 'failed',
+                               `${data.summary.total} files: ${data.summary.success} success, ${data.summary.failed} failed`);
+                } else {
+                    showResult('Import All', 'success', 'All files processed');
+                }
+                loadFiles();
+                loadStats();
+            } catch (e) {
+                showResult('Import All', 'error', e.message);
+            }
+        }
+
+        // Import file via upload
+        async function importFile() {
+            const file = document.getElementById('fileInput').files[0];
+            if (!file) {
+                alert('Please select a file first');
+                return;
+            }
+
+            const formData = new FormData();
+            formData.append('file', file);
+
+            try {
+                const response = await fetch(`${API}/upload`, {
+                    method: 'POST',
+                    body: formData
+                });
+                const result = await response.json();
+                showResult(result.filename || file.name, result.status, result.reason || 'Import completed');
+                document.getElementById('fileInput').value = '';
+                loadFiles();
+                loadStats();
+            } catch (error) {
+                showResult(file.name, 'error', error.message);
+            }
+        }
+
+        // Load files from outbox
+        async function loadFiles() {
+            try {
+                const response = await fetch(`${API}/files`);
+                const data = await response.json();
+                displayFiles(data.outbox, data.inbox);
+                document.getElementById('statsTotal').textContent =
+                    (data.outbox.length + data.inbox.length).toString();
+            } catch (error) {
+                console.error('Error loading files:', error);
+            }
+        }
+
+        async function loadStats() {
+            try {
+                const response = await fetch(`${API}/imports-stats`);
+                const data = await response.json();
+                document.getElementById('statsImported').textContent = data.imports_total || '-';
+                document.getElementById('statsTx').textContent = data.transactions || '-';
+            } catch (e) {
+                console.error('Error loading stats:', e);
+            }
+        }
+
+        function displayFiles(outbox, inbox) {
+            const container = document.getElementById('filesList');
+            const noFiles = document.getElementById('noFiles');
+
+            const allFiles = [...(outbox || []), ...(inbox || [])];
+            if (allFiles.length === 0) {
+                container.innerHTML = '';
+                noFiles.classList.remove('hidden');
+                return;
+            }
+
+            noFiles.classList.add('hidden');
+            container.innerHTML = allFiles.map((f, i) => {
+                const fromInbox = (inbox || []).some(x => x.filename === f.filename);
+                const btn = fromInbox ? `<button onclick="importSingleFile('${f.filename}')" class="btn-secondary text-xs px-2 py-1 ml-2">Import</button>` : '';
+                return `
+                <div class="file-card p-3 rounded-lg border border-border" style="animation: fadeIn ${i * 0.1}s ease;">
+                    <div class="flex items-center justify-between">
+                        <span class="font-medium">${f.filename}</span>
+                        <span class="text-xs muted-theme">${f.size.toLocaleString()} bytes</span>
+                    </div>
+                    <div class="text-xs mt-1 flex items-center">
+                        <span class="muted-theme">Modified:</span> ${new Date(f.modified).toLocaleString()}
+                        ${btn}
+                    </div>
+                </div>
+            `;
+            }).join('');
+        }
+
+        // Initialize on load
+        document.addEventListener('DOMContentLoaded', () => {
+            loadFiles();
+            loadStats();
+        });
+    </script>
+</body>
+</html>

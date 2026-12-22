@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<TLog storeId="BL01" device="REG001" staff="201" start="2026-10-01T10:00:00">
+    <Transaction seq="1" type="SALE" status="COMPLETED">
+        <Lines>
+            <Line itemCode="ITM001" variant="REG" desc="Espresso" dept="1" unitPrice="2.50" qty="2" taxGroup="T0"/>
+            <Line itemCode="ITM004" variant="REG" desc="Bagel Cream Cheese" dept="1" unitPrice="1.99" qty="1" taxGroup="T0"/>
+        </Lines>
+        <Total net="6.49" total="6.49"/>
+        <Tax amount="0.50"/>
+        <Tender type="cash" amount="6.99"/>
+        <Tender type="card" amount="0.00" last4="1234" cardType="visa"/>
+    </Transaction>
+    <Transaction seq="2" type="SALE" status="COMPLETED">
+        <Lines>
+            <Line itemCode="MIL001" variant="REG" desc="Milk 1L" dept="2" unitPrice="2.49" qty="1" taxGroup="T1"/>
+        </Lines>
+        <Total net="2.49" total="2.69"/>
+        <Tax amount="0.20"/>
+        <Tender type="cash" amount="2.69"/>
+    </Transaction>
+</TLog>

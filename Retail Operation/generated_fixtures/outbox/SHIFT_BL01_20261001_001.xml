@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<ShiftReport storeId="BL01" businessDate="2026-10-01" shiftNo="1" closed="2026-10-01T14:00:00">
+  <Tenders>
+    <Tender type="cash" amount="6.69"/>
+    <Tender type="card" amount="0.00"/>
+  </Tenders>
+  <CashDrops amount="2.00"/>
+  <Cash openingFloatMinor="1000" countedMinor="770"/>
+  <AccountCharges>
+    <Charge sequenceNo="1" account="ACC002" amount="25.00"/>
+  </AccountCharges>
+</ShiftReport>

@@ -1,0 +1,7 @@
+store_id,device_id,device_type,display_name
+BL01,REG001,counter,Front Counter
+BL01,KIOSK001,selfcheckout,SelfCheckout 1
+BL01,REG002,counter,Side Counter
+BL02,REG001,counter,Front Counter
+BL02,KIOSK001,selfcheckout,SelfCheckout 1
+BL02,REG002,counter,Side Counter

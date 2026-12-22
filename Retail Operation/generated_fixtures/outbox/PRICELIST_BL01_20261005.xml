@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<PriceList formatVersion="2.1" generated="2026-10-05T06:00:00">
+  <Departments>
+    <Department code="1" name="Grocery" defaultTaxGroup="T0" minAge="0"/>
+    <Department code="2" name="Dairy" defaultTaxGroup="T1" minAge="0"/>
+    <Department code="3" name="Beverage" defaultTaxGroup="T1" minAge="0"/>
+    <Department code="4" name="Snacks" defaultTaxGroup="T0" minAge="0"/>
+  </Departments>
+  <Items>
+    <Item code="ITM001" variant="REG" dept="1" price="2.50" taxGroup="T0" active="Y">Espresso</Item>
+    <Item code="ITM004" variant="REG" dept="1" price="1.99" taxGroup="T0" active="Y">Bagel Cream Cheese</Item>
+    <Item code="MIL001" variant="REG" dept="2" price="2.49" taxGroup="T1" active="Y">Milk 1L</Item>
+    <Item code="DRK001" variant="REG" dept="3" price="2.99" taxGroup="T1" active="Y">Cola 355ml</Item>
+  </Items>
+</PriceList>

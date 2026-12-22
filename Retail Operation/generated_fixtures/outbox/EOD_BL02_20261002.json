@@ -1,0 +1,20 @@
+{
+    "store": "BL02",
+    "businessDay": "2026-10-02",
+    "closedAt": "2026-10-02T23:00:00",
+    "totals": {
+        "netMinor": 598,
+        "taxMinor": 48,
+        "transactions": 1
+    },
+    "cashDrops": {
+        "amountMinor": 0
+    },
+    "accountCharges": [
+        {
+            "accountId": "ACC001",
+            "sequenceNo": "1",
+            "amountMinor": 1500
+        }
+    ]
+}
