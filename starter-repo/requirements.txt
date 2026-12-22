@@ -1,0 +1,11 @@
+# Core dependencies
+fastapi
+uvicorn
+pydantic
+aiofiles
+python-multipart
+
+# Testing dependencies
+playwright
+pytest
+pytest-asyncio

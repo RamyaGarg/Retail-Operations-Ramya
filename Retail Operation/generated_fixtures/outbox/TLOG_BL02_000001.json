@@ -1,0 +1,42 @@
+{
+    "transactions": [
+        {
+            "sequenceNo": 1,
+            "kind": "sale",
+            "state": "completed",
+            "terminal": "KIOSK001",
+            "operator": "301",
+            "startedAt": "2026-10-02T09:00:00",
+            "totals": {
+                "netMinor": 598,
+                "taxMinor": 48,
+                "grandMinor": 646
+            },
+            "lines": [
+                {
+                    "sku": "DRK001",
+                    "variant": "REG",
+                    "text": "Cola 355ml",
+                    "department": "3",
+                    "extendedMinor": 598,
+                    "quantity": 2,
+                    "unitPriceMinor": 299,
+                    "taxCode": "T1",
+                    "voided": false,
+                    "lineType": ""
+                }
+            ],
+            "payments": [
+                {
+                    "method": "card",
+                    "amountMinor": 646,
+                    "cardType": "Visa",
+                    "panSuffix": "7890",
+                    "network": "",
+                    "wallet": "",
+                    "accountId": ""
+                }
+            ]
+        }
+    ]
+}

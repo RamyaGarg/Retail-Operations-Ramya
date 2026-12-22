@@ -1,0 +1,172 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Webhook Relay & Retry Inspector</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body class="bg-slate-50 text-slate-900 min-h-screen">
+    <header class="bg-white border-b border-slate-200 px-8 py-4 flex justify-between items-center shadow-sm">
+        <h1 class="text-xl font-bold tracking-tight text-slate-800">⚡ Webhook Relay & Retry Inspector</h1>
+        <div id="connection-status" class="flex items-center gap-2 text-sm font-medium text-amber-600">
+            <span class="h-2.5 w-2.5 rounded-full bg-current animate-pulse"></span>
+            <span id="status-text">Connecting...</span>
+        </div>
+    </header>
+
+    <main class="max-w-6xl mx-auto p-8 grid grid-cols-1 md:grid-cols-3 gap-8">
+        <!-- Control Panel -->
+        <div class="bg-white rounded-xl shadow-sm border border-slate-200 p-6 space-y-4 md:col-span-1">
+            <h2 class="text-lg font-semibold text-slate-800">Trigger Test Webhook</h2>
+            <form id="webhook-form" class="space-y-4">
+                <div>
+                    <label class="block text-xs font-semibold uppercase tracking-wider text-slate-500 mb-1">Target URL</label>
+                    <input type="text" id="target-url" value="https://api.mocktarget.com/v1" class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                </div>
+                <div>
+                    <label class="block text-xs font-semibold uppercase tracking-wider text-slate-500 mb-1">Payload (JSON)</label>
+                    <textarea id="payload-data" rows="4" class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm font-mono focus:outline-none focus:ring-2 focus:ring-indigo-500">{"event": "user.signup", "userId": 9481}</textarea>
+                </div>
+                <button type="submit" class="w-full bg-indigo-600 hover:bg-indigo-700 text-white font-medium py-2 px-4 rounded-lg transition-colors shadow-sm">
+                    Dispatch Webhook
+                </button>
+            </form>
+        </div>
+
+        <!-- Live Job Table & Events -->
+        <div class="space-y-6 md:col-span-2">
+            <div class="bg-white rounded-xl shadow-sm border border-slate-200 overflow-hidden">
+                <div class="bg-slate-50 px-6 py-4 border-b border-slate-200 flex justify-between items-center">
+                    <h2 class="text-lg font-semibold text-slate-800">Active Deliveries</h2>
+                    <span id="job-count" class="text-xs bg-indigo-100 text-indigo-700 font-semibold px-2.5 py-1 rounded-full">0 Jobs</span>
+                </div>
+                <div class="overflow-x-auto">
+                    <table class="w-full text-left border-collapse">
+                        <thead>
+                            <tr class="bg-slate-50 border-b border-slate-200 text-slate-500 text-xs font-semibold uppercase">
+                                <th class="px-6 py-3">Job ID</th>
+                                <th class="px-6 py-3">Target</th>
+                                <th class="px-6 py-3">Attempts</th>
+                                <th class="px-6 py-3">Status</th>
+                            </tr>
+                        </thead>
+                        <tbody id="jobs-table-body" class="divide-y divide-slate-200 text-sm">
+                            <tr>
+                                <td colspan="4" class="px-6 py-8 text-center text-slate-400 italic">No webhooks dispatched yet.</td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+
+            <!-- Live Stream Console -->
+            <div class="bg-slate-900 rounded-xl overflow-hidden border border-slate-800 shadow-xl">
+                <div class="bg-slate-800 px-4 py-2.5 flex justify-between items-center text-slate-300 text-xs font-mono">
+                    <span>LIVE SERVER-SENT EVENTS (SSE)</span>
+                    <button id="clear-logs" class="hover:text-white transition-colors">Clear</button>
+                </div>
+                <div id="log-display" class="p-4 font-mono text-xs space-y-1 h-48 overflow-y-auto text-slate-400">
+                    <div class="text-indigo-400">> Initializing SSE stream listener...</div>
+                </div>
+            </div>
+        </div>
+    </main>
+
+    <script>
+        const logDisplay = document.getElementById('log-display');
+        const statusText = document.getElementById('status-text');
+        const statusContainer = document.getElementById('connection-status');
+        const jobsTableBody = document.getElementById('jobs-table-body');
+        const jobCount = document.getElementById('job-count');
+
+        let jobs = {};
+
+        function addLog(message) {
+            const div = document.createElement('div');
+            const time = new Date().toLocaleTimeString();
+            div.innerHTML = `<span class="text-slate-600">[${time}]</span> ${message}`;
+            logDisplay.appendChild(div);
+            logDisplay.scrollTop = logDisplay.scrollHeight;
+        }
+
+        function renderJobs() {
+            const keys = Object.keys(jobs);
+            jobCount.innerText = `${keys.length} Jobs`;
+            if (keys.length === 0) {
+                jobsTableBody.innerHTML = `<tr><td colspan="4" class="px-6 py-8 text-center text-slate-400 italic">No webhooks dispatched yet.</td></tr>`;
+                return;
+            }
+
+            jobsTableBody.innerHTML = keys.map(id => {
+                const job = jobs[id];
+                let badgeColor = 'bg-amber-100 text-amber-700';
+                if (job.status === 'delivered') badgeColor = 'bg-emerald-100 text-emerald-700';
+                if (job.status === 'failed') badgeColor = 'bg-rose-100 text-rose-700';
+                if (job.status === 'retrying') badgeColor = 'bg-blue-100 text-blue-700';
+
+                return `
+                    <tr class="hover:bg-slate-50 transition-colors">
+                        <td class="px-6 py-4 font-mono text-xs text-slate-600">${id}</td>
+                        <td class="px-6 py-4 truncate max-w-xs text-slate-800">${job.url}</td>
+                        <td class="px-6 py-4 font-semibold">${job.attempts} / 3</td>
+                        <td class="px-6 py-4"><span class="px-2.5 py-1 rounded-full text-xs font-medium uppercase ${badgeColor}">${job.status}</span></td>
+                    </tr>
+                `;
+            }).join('');
+        }
+
+        // SSE Connection
+        function initSSE() {
+            const eventSource = new EventSource('/events');
+
+            eventSource.onopen = () => {
+                statusText.innerText = 'Connected';
+                statusContainer.className = 'flex items-center gap-2 text-sm font-medium text-emerald-600';
+                addLog('<span class="text-emerald-400">SSE connection established.</span>');
+            };
+
+            eventSource.onmessage = (event) => {
+                const data = JSON.parse(event.data);
+                addLog(`Event received: <span class="text-slate-200">${JSON.stringify(data)}</span>`);
+
+                if (data.type === 'job_update') {
+                    if (!jobs[data.job_id]) {
+                        jobs[data.job_id] = { url: data.url || 'N/A', attempts: data.attempts || 1, status: data.status };
+                    } else {
+                        jobs[data.job_id].status = data.status;
+                        jobs[data.job_id].attempts = data.attempts;
+                    }
+                    renderJobs();
+                }
+            };
+
+            eventSource.onerror = (err) => {
+                statusText.innerText = 'Disconnected';
+                statusContainer.className = 'flex items-center gap-2 text-sm font-medium text-rose-600';
+            };
+        }
+
+        document.getElementById('webhook-form').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const targetUrl = document.getElementById('target-url').value;
+            const payload = document.getElementById('payload-data').value;
+
+            addLog(`Dispatching webhook to <span class="text-indigo-400">${targetUrl}</span>...`);
+
+            try {
+                const res = await fetch(`/jobs?target_url=${encodeURIComponent(targetUrl)}`, { method: 'POST' });
+                const data = await res.json();
+                jobs[data.job_id] = { url: targetUrl, attempts: 1, status: 'pending' };
+                renderJobs();
+                addLog(`Job created successfully: <span class="text-emerald-400">${data.job_id}</span>`);
+            } catch (err) {
+                addLog(`<span class="text-rose-400">Failed to dispatch job: ${err.message}</span>`);
+            }
+        });
+
+        document.getElementById('clear-logs').addEventListener('click', () => { logDisplay.innerHTML = ''; });
+        window.addEventListener('load', initSSE);
+    </script>
+</body>
+</html>

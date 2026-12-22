@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<TLog storeId="BL02" device="REG002" staff="302" start="2026-10-02T14:00:00">
+    <Transaction seq="1" type="SALE" status="COMPLETED">
+        <Lines>
+            <Line itemCode="ITM001" variant="REG" desc="Espresso" dept="1" unitPrice="2.50" qty="1" taxGroup="T0"/>
+        </Lines>
+        <Total net="2.50" total="2.70"/>
+        <Tax amount="0.20"/>
+        <Tender type="cash" amount="2.70"/>
+        <Tender type="gift" amount="5.00" reference="GC12345"/>
+    </Transaction>
+</TLog>

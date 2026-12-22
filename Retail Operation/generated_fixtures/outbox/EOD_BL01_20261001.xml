@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<EodReport storeId="BL01" businessDate="2026-10-01" closed="2026-10-01T22:00:00">
+  <Totals netSales="9.18" tax="0.99" transactions="4" grossSales="10.17"/>
+  <CashDrops amount="5.00"/>
+  <AccountCharges>
+    <Charge sequenceNo="1" account="ACC001" amount="50.00"/>
+  </AccountCharges>
+</EodReport>

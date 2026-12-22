@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<TLog storeId="BL01" device="REG001" staff="202" start="2026-10-03T11:00:00">
+    <Transaction seq="1" type="SALE" status="COMPLETED">
+        <Lines>
+            <Line itemCode="MIL001" variant="REG" desc="Milk 1L" dept="2" unitPrice="2.49" qty="2" taxGroup="T1"/>
+        </Lines>
+        <Total net="4.98" total="5.46"/>
+        <Tax amount="0.48"/>
+        <Tender type="cash" amount="5.46"/>
+    </Transaction>
+</TLog>

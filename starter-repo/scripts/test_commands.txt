@@ -1,0 +1,15 @@
+# 75-Minute Interview Cheat Sheet (CURL Commands)
+
+# 1. Health Check
+curl http://localhost:8000/health
+
+# 2. Start a Job with Retry (Pattern ii)
+curl -X POST "http://localhost:8000/jobs?target_url=https://webhook.site/test"
+
+# 3. Test SSE Stream
+# Run this in a separate terminal to see events live
+curl -N http://localhost:8000/events
+
+# 4. Trigger an Error (Check Resilience)
+# Hit an undefined route or send bad data
+curl http://localhost:8000/bad-route

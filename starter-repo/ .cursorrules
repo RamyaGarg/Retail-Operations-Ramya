@@ -1,0 +1,11 @@
+# 75-Minute Machine Coding Workflow (Cursor Rules)
+
+Same as CLAUDE.md. Strictly follow the phased approach.
+
+Phase 1: Understand, ASCII Diagram, and API Spec. (WAIT FOR APPROVAL)
+Phase 2: Backend Logic & Curl Verification. (WAIT FOR APPROVAL)
+Phase 3: Functional UI with Tailwind. (WAIT FOR APPROVAL)
+Phase 4: Deployment Check & Live Walkthrough Plan.
+
+Stack: FastAPI, Tailwind CDN, SSE for real-time.
+Deployment: Single service, binds to $PORT.

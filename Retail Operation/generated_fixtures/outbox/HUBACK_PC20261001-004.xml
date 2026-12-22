@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<ChangeAck changeId="PC20261001-004" storeId="BL01" processed="2026-10-09 07:00:00" result="APPLIED">
+  <ItemResult code="ITM001" variant="REG" action="update" result="APPLIED"/>
+  <ItemResult code="MIL001" variant="REG" action="update" result="APPLIED"/>
+</ChangeAck>

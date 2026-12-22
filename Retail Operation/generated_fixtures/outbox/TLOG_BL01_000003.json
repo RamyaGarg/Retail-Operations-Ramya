@@ -1,0 +1,42 @@
+{
+    "transactions": [
+        {
+            "sequenceNo": 3,
+            "kind": "void",
+            "state": "cancelled",
+            "terminal": "REG001",
+            "operator": "201",
+            "startedAt": "2026-10-03T10:00:00",
+            "totals": {
+                "netMinor": 250,
+                "taxMinor": 20,
+                "grandMinor": 270
+            },
+            "lines": [
+                {
+                    "sku": "ITM001",
+                    "variant": "REG",
+                    "text": "Espresso",
+                    "department": "1",
+                    "extendedMinor": 250,
+                    "quantity": 1,
+                    "unitPriceMinor": 250,
+                    "taxCode": "T0",
+                    "voided": true,
+                    "lineType": "void"
+                }
+            ],
+            "payments": [
+                {
+                    "method": "cash",
+                    "amountMinor": 270,
+                    "cardType": "",
+                    "panSuffix": "",
+                    "network": "",
+                    "wallet": "",
+                    "accountId": ""
+                }
+            ]
+        }
+    ]
+}
