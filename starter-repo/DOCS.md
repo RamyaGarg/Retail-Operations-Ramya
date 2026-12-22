@@ -1,7 +1,7 @@
 # Stateless Browser Control Web Service - Documentation
 
-**Deployed URL**: Not yet deployed
-**Generated**: 2026-12-22 22:10:00
+**Deployed URL**: https://retail-operations-ramya.onrender.com
+**Generated**: 2026-12-22 22:35:00 (updated after live deploy)
 **Repository**: RamyaGarg/Retail-Operations-Ramya
 
 ---
@@ -130,9 +130,9 @@ Covers: health endpoint, full browser lifecycle (start → geturl → stop → c
 ## 📦 Deployment
 
 ### Render (recommended — Docker blueprint)
-1. Open [dashboard.render.com/blueprints](https://dashboard.render.com/blueprints), sign in, and connect `RamyaGarg/Retail-Operations-Ramya`
-2. Apply the blueprint: the repo-root `render.yaml` creates `browser-control-service` (web service, **Docker runtime**, health check `/health`)
-3. Render builds the repo-root `Dockerfile` (Python 3.11 + Chrome + Firefox) — `PORT` is auto-set and the service auto-deploys every push to `main`
+1. Render dashboard → **New Web Service** → GitHub source `RamyaGarg/Retail-Operations-Ramya` (branch `main`) → deploy via **Blueprint** (reads the repo-root `render.yaml`) or **Dockerfile**
+2. The service (created as `Retail-Operations-Ramya`) builds the repo-root `Dockerfile` (Python 3.11 + Chrome + Firefox), health-checks `/health`, and **auto-deploys on every push to `main`**
+3. **Live: https://retail-operations-ramya.onrender.com** — validated end-to-end on 2026-12-22: `/health` 200, full CDP cycle `/start` → `/geturl` → `/stop` → `/cleanup` all passed against the deployed service
 
 > The Docker runtime is required: Render's stock Python image has no Chrome/Firefox, so a python-runtime service could not launch browsers. The included `Dockerfile` bundles both. **Headless Chrome is the reliable path inside a container** (validated end-to-end); Firefox's remote-debugger port is unreliable in headless container environments, so prefer `"browser": "chrome"`.
 

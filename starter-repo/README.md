@@ -121,7 +121,8 @@ This will:
 ## 📦 Deployment
 
 ### Render (recommended — Docker blueprint)
-1. Connect the GitHub repo at [dashboard.render.com/blueprints](https://dashboard.render.com/blueprints) and apply the repo-root `render.yaml`
+**Live: https://retail-operations-ramya.onrender.com**
+1. New Web Service → GitHub `RamyaGarg/Retail-Operations-Ramya` @ `main` → deploy via **Blueprint** (reads repo-root `render.yaml`) or **Dockerfile**
 2. Render builds the repo-root `Dockerfile` (Python 3.11 + Chrome + Firefox) — `PORT` auto-set, health check `/health`
 
 > Docker runtime is required: Render's stock Python image has no browsers, so `/start` could not launch Chrome/Firefox. The `Dockerfile` bundles both.
