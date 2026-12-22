@@ -1,11 +1,14 @@
 # Render.com Blueprint for auto-deployment
 # Connect this repo at https://dashboard.render.com/blueprints
+# Note: this repo keeps the app under the starter-repo/ subdirectory,
+# so set the service Root Directory to "starter-repo" in the dashboard.
 
 services:
   - type: web
-    name: webhook-relay
+    name: browser-control-service
     runtime: python
     plan: free
+    rootDirectory: "starter-repo"
     buildCommand: "pip install -r requirements.txt"
     startCommand: "python backend/main.py"
     envVars:
