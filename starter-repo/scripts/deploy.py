@@ -319,7 +319,7 @@ MIT - Use freely for interviews and learning.
 """
 
     docs_path.write_text(content, encoding='utf-8')
-    print(f"  ✓ Generated {docs_path}")
+    print(f"  [OK] Generated {docs_path}")
     return docs_path
 
 
