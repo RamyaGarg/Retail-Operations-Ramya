@@ -2,6 +2,17 @@
 
 When I paste a problem statement, strictly follow these 6 phases. **STOP and wait for my confirmation after each phase.**
 
+---
+
+## Phase -1: Project Setup (Automated, ~1 min)
+*Runs automatically before Phase 0 when using `/full-run`*
+
+1. **Derive project name** from problem statement (kebab-case, e.g., "real-time-log-viewer")
+2. **Create GitHub repo** via `gh repo create <name> --public --clone` into `C:\claudepro\<name>`
+3. **Copy starter-repo template** to the new project folder
+4. **Update configs** (package name, repo URL in README/DOCS)
+5. **STOP**: Confirm project created and ready for architecture phase
+
 ## Phase 0: Architecture & Flow Diagram (5-8 mins)
 1. **Analyze Requirements**: Summarize functional needs from problem statement.
 2. **Identify Edge Cases**: Concurrency, race conditions, partial failures, retries, empty states.
@@ -58,6 +69,7 @@ When I paste a problem statement, strictly follow these 6 phases. **STOP and wai
 
 | Command | Purpose |
 |---------|---------|
+| `/setup "problem statement"` | Phase -1: Create GitHub repo, copy template, init project |
 | `/architect "problem statement"` | Phase 0: Generate flow diagram, API contract, data schema |
 | `/backend` | Phase 1: Implement backend per architecture |
 | `/frontend` | Phase 2: Implement frontend per architecture |

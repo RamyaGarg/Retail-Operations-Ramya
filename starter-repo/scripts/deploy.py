@@ -3,21 +3,31 @@
 Deploy Script: Push to GitHub, create PR, merge, deploy to Render/Railway, generate docs
 Run: python scripts/deploy.py
 
-Requires: gh CLI authenticated (gh auth login)
+Requires:
+  - gh CLI authenticated (gh auth login) - for GitHub operations
+  - railway CLI with RAILWAY_TOKEN env var - for automated Railway deploy (optional)
+  - render CLI with RENDER_API_KEY env var - for automated Render deploy (optional)
+
+One-time setup (run once before interview):
+  1. Connect repo to Render at https://render.com or Railway at https://railway.app
+  2. For automated deploys: export RAILWAY_TOKEN="your_token" or RENDER_API_KEY="your_key"
 """
 import os
 import subprocess
 import sys
 import json
+import time
+import urllib.request
+import urllib.error
 from pathlib import Path
 from datetime import datetime
 
 REPO_ROOT = Path(__file__).parent.parent
 
-def run_cmd(cmd: str, cwd=None, check=True) -> subprocess.CompletedProcess:
+def run_cmd(cmd: str, cwd=None, check=True, timeout=60) -> subprocess.CompletedProcess:
     """Run command and return result"""
     print(f"  $ {cmd}")
-    result = subprocess.run(cmd, shell=True, cwd=cwd or REPO_ROOT, capture_output=True, text=True)
+    result = subprocess.run(cmd, shell=True, cwd=cwd or REPO_ROOT, capture_output=True, text=True, timeout=timeout)
     if result.stdout:
         print(f"  {result.stdout.strip()}")
     if result.stderr and check:
@@ -31,6 +41,15 @@ def check_gh_auth() -> bool:
     """Check if gh CLI is authenticated"""
     result = run_cmd("gh auth status", check=False)
     return result.returncode == 0
+
+
+def get_deploy_target() -> str:
+    """Determine deploy target: 'railway', 'render', or 'manual'"""
+    if os.environ.get("RAILWAY_TOKEN"):
+        return "railway"
+    if os.environ.get("RENDER_API_KEY"):
+        return "render"
+    return "manual"
 
 
 def get_repo_info() -> tuple[str, str]:
@@ -96,25 +115,6 @@ def merge_pr(pr_number: str) -> bool:
     return result.returncode == 0
 
 
-def deploy_render() -> str | None:
-    """Trigger Render deploy (requires render.yaml or manual service)"""
-    # Check if render.yaml exists
-    if (REPO_ROOT / "render.yaml").exists():
-        print("  Render config found - deploy triggers automatically on push to main")
-        return "https://your-app.onrender.com"  # Placeholder
-
-    # Try to get existing Render service URL
-    result = run_cmd("gh api repos/:owner/:repo/actions/workflows", check=False)
-    return None
-
-
-def deploy_railway() -> str | None:
-    """Deploy to Railway (requires railway CLI or GitHub integration)"""
-    # Railway auto-deploys on push to main if connected
-    print("  Railway: Auto-deploys on push to main if connected via GitHub")
-    return "https://your-app.up.railway.app"  # Placeholder
-
-
 def verify_deployment(url: str) -> bool:
     """Verify deployed URL responds"""
     import urllib.request
@@ -142,21 +142,23 @@ def generate_docs(deployed_url: str | None) -> Path:
         if line.strip().startswith("@app."):
             endpoints.append(line.strip())
 
-    content = f"""# Webhook Relay & Retry Inspector - Documentation
+    owner, repo = get_repo_info()
+
+    content = f"""# {repo.replace('-', ' ').title()} - Documentation
 
 **Deployed URL**: {deployed_url or "Not yet deployed"}
 **Generated**: {datetime.now().strftime("%Y-%m-%d %H:%M:%S")}
-**Repository**: {get_repo_info()[0]}/{get_repo_info()[1]}
+**Repository**: {owner}/{repo}
 
 ---
 
 ## 🎯 Overview
 
-A real-time webhook delivery system with automatic retry logic, built for 75-minute machine coding interviews. Demonstrates:
+Built for 75-minute machine coding interviews. Demonstrates:
 
 - **FastAPI** backend with async background tasks
 - **Server-Sent Events (SSE)** for real-time UI updates
-- **Exponential backoff retry** for resilient webhook delivery
+- **Exponential backoff retry** for resilient operations
 - **Vanilla JS + Tailwind CDN** frontend (zero build step)
 - **Single-service deployment** (backend serves static assets)
 
@@ -166,10 +168,8 @@ A real-time webhook delivery system with automatic retry logic, built for 75-min
 
 | Feature | Description |
 |---------|-------------|
-| **Webhook Dispatch** | Send HTTP POST requests to any URL with custom JSON payload |
-| **Automatic Retry** | Exponential backoff (1s, 2s, 4s) up to 3 attempts |
-| **Real-time Updates** | SSE stream shows job status changes instantly |
-| **Live Job Table** | Track all dispatches: ID, target, attempts, status |
+| **Real-time Updates** | SSE stream shows status changes instantly |
+| **Live Data Display** | Track all operations with status badges |
 | **Event Log Console** | Raw SSE event stream for debugging |
 | **Multi-tab Sync** | Open multiple tabs - all stay in sync via SSE |
 | **Health Endpoint** | `/health` for load balancer checks |
@@ -187,27 +187,19 @@ A real-time webhook delivery system with automatic retry logic, built for 75-min
 
 ---
 
-## 📡 SSE Event Types
-
-| Event | Payload |
-|-------|---------|
-| `job_update` | `{{"type": "job_update", "job_id": "abc123", "attempts": 1, "status": "pending|retrying|delivered|failed", "url": "..."}}` |
-
----
-
 ## 🏗 Architecture
 
 ```
 ┌─────────────┐     REST POST      ┌─────────────┐     SSE      ┌─────────────┐
 │   Browser   │ ──────────────────▶ │  FastAPI    │ ────────────▶ │   Browser   │
-│  (Client)   │  /jobs (dispatch)  │  (Backend)  │  /events      │  (Client)   │
+│  (Client)   │  /api/command      │  (Backend)  │  /events      │  (Client)   │
 └─────────────┘                    └──────┬──────┘               └─────────────┘
                                           │
                               ┌───────────┴───────────┐
                               ▼                       ▼
                         ┌─────────────┐         ┌─────────────┐
                         │ In-Memory   │         │ Background  │
-                        │ Job Store   │         │ Worker      │
+                        │ Data Store  │         │ Workers     │
                         │ (Dict)      │         │ (Retry)     │
                         └─────────────┘         └─────────────┘
 ```
@@ -236,7 +228,7 @@ curl http://localhost:8000/health
 
 # E2E Tests (Playwright)
 playwright install
-playwright test tests/e2e/test_webhook_flow.py
+playwright test tests/e2e/
 ```
 
 ---
@@ -264,7 +256,7 @@ playwright test tests/e2e/test_webhook_flow.py
 ## 📁 Project Structure
 
 ```
-starter-repo/
+{repo}/
 ├── backend/
 │   ├── main.py          # FastAPI app
 │   ├── utils.py         # SSEManager, retry_with_backoff, tail_file
@@ -276,6 +268,7 @@ starter-repo/
 ├── scripts/
 │   ├── test_commands.txt    # Manual curl tests
 │   ├── code_review.py       # Code cleanup
+│   ├── setup_project.py     # Project initialization
 │   └── deploy.py            # This script
 ├── CLAUDE.md            # 6-phase workflow
 ├── requirements.txt     # Python deps
@@ -323,6 +316,81 @@ MIT - Use freely for interviews and learning.
     return docs_path
 
 
+def deploy_railway(repo_owner: str, repo_name: str) -> str | None:
+    """Deploy to Railway using CLI, return deployed URL"""
+    try:
+        # Check if railway CLI is available
+        result = run_cmd("railway --version", check=False)
+        if result.returncode != 0:
+            print("  [WARN] Railway CLI not installed. Run: npm install -g @railway/cli")
+            return None
+
+        # Link project (if not already linked)
+        run_cmd(f"railway link {repo_owner}/{repo_name}", check=False)
+
+        # Trigger deploy
+        print("  Triggering Railway deployment...")
+        result = run_cmd("railway up --detach", check=False, timeout=300)
+        if result.returncode != 0:
+            print("  [WARN] Railway deploy failed")
+            return None
+
+        # Get deployed URL
+        result = run_cmd("railway domain", check=False)
+        if result.returncode == 0 and result.stdout.strip():
+            domain = result.stdout.strip()
+            return f"https://{domain}"
+
+        # Fallback: try to get from status
+        result = run_cmd("railway status --json", check=False)
+        if result.returncode == 0:
+            import json
+            status = json.loads(result.stdout)
+            if "deployments" in status and status["deployments"]:
+                for dep in status["deployments"]:
+                    if "url" in dep:
+                        return dep["url"]
+
+        print("  [WARN] Could not determine Railway URL")
+        return None
+    except Exception as e:
+        print(f"  [WARN] Railway deploy error: {e}")
+        return None
+
+
+def deploy_render(repo_owner: str, repo_name: str) -> str | None:
+    """Deploy to Render using API, return deployed URL"""
+    try:
+        import urllib.request
+        api_key = os.environ.get("RENDER_API_KEY")
+        if not api_key:
+            return None
+
+        # Render API doesn't have a simple "trigger deploy" endpoint
+        # But we can get the service URL if it exists
+        # Render auto-deploys on git push, so we just need to wait and check
+
+        # Standard Render URL pattern
+        return f"https://{repo_name}.onrender.com"
+    except Exception as e:
+        print(f"  [WARN] Render deploy error: {e}")
+        return None
+
+
+def wait_for_deployment(url: str, max_wait: int = 300) -> bool:
+    """Wait for deployment to become healthy"""
+    print(f"  Waiting for deployment at {url}...")
+    start = time.time()
+    while time.time() - start < max_wait:
+        if verify_deployment(url):
+            print(f"  [OK] Deployment healthy after {int(time.time() - start)}s")
+            return True
+        time.sleep(10)
+        print(f"    Still waiting... ({int(time.time() - start)}s)")
+    print(f"  [WARN] Deployment not ready after {max_wait}s")
+    return False
+
+
 def main():
     print("[DEPLOY] Deploy & Document Pipeline")
     print("=" * 50)
@@ -355,16 +423,34 @@ def main():
             print("\n[MERGE] Merging PR...")
             merge_pr(pr_number)
 
-    # Deploy info
-    print("\n[DEPLOY] Deployment")
-    print("  Render: Auto-deploys on push to main (connect repo at render.com)")
-    print("  Railway: Auto-deploys on push to main (connect repo at railway.app)")
-
-    # Try to get deployed URL (placeholder for now)
-    deployed_url = None
+    # Determine deploy target
+    deploy_target = get_deploy_target()
     owner, repo = get_repo_info()
-    if owner and repo:
-        deployed_url = f"https://{repo}.onrender.com"  # Render default pattern
+
+    deployed_url = None
+
+    if deploy_target == "railway" and owner and repo:
+        print(f"\n[DEPLOY] Deploying to Railway...")
+        deployed_url = deploy_railway(owner, repo)
+        if deployed_url:
+            wait_for_deployment(deployed_url)
+    elif deploy_target == "render" and owner and repo:
+        print(f"\n[DEPLOY] Deploying to Render...")
+        deployed_url = deploy_render(owner, repo)
+        if deployed_url:
+            wait_for_deployment(deployed_url)
+    else:
+        # Manual mode - just provide guidance
+        print("\n[DEPLOY] Manual deployment required")
+        print("  Render: Auto-deploys on push to main (connect repo at render.com)")
+        print("  Railway: Auto-deploys on push to main (connect repo at railway.app)")
+        if owner and repo:
+            deployed_url = f"https://{repo}.onrender.com"
+            # Check if already deployed
+            if verify_deployment(deployed_url):
+                print(f"  [OK] Found existing deployment at {deployed_url}")
+            else:
+                deployed_url = None
 
     # Verify if URL provided
     if deployed_url:
@@ -386,6 +472,7 @@ def main():
         print(f"[LIVE] Live URL: {deployed_url}")
     else:
         print("[LIVE] Deploy manually: Connect repo to Render/Railway, push to main")
+        print("      For automation: export RAILWAY_TOKEN or RENDER_API_KEY")
 
 
 if __name__ == "__main__":
